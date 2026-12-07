@@ -54,12 +54,12 @@ export function ProductsSection() {
                   key={p.id}
                   className="group relative bg-white rounded-3xl border border-[#e8ddd0] overflow-hidden shadow-[0_8px_30px_rgba(139,26,26,0.04)] hover:shadow-[0_20px_50px_rgba(139,26,26,0.15)] hover:-translate-y-1.5 transition-all duration-300"
                 >
-                  <div className="aspect-square bg-[#f5efe6] relative overflow-hidden">
+                  <div className="relative flex aspect-[4/3] max-h-64 items-center justify-center overflow-hidden bg-[#f5efe6] p-5 sm:p-6">
                     {p.image_url ? (
                       <img
                         src={p.image_url}
                         alt={p.name}
-                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
+                        className="h-full w-full object-contain"
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center">
