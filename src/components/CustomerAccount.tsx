@@ -1,6 +1,6 @@
 ﻿import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger, DialogDescription } from "./ui/dialog";
-import { shopperAuth, shopperHeaders } from "../lib/shopper";
+import { shopperAuth, shopperAuthConfigured, shopperHeaders } from "../lib/shopper";
 
 type Purchase = { order_number: string; delivery_date: string; total: number; status: string };
 
@@ -14,6 +14,7 @@ export function CustomerAccount() {
   const [busy, setBusy] = useState(false);
   const [orders, setOrders] = useState<Purchase[] | null>(null);
   useEffect(() => {
+    if (!shopperAuthConfigured) return;
     const { data } = shopperAuth().auth.onAuthStateChange((_, session) => setIdentity(session?.user.id || ""));
     return () => data.subscription.unsubscribe();
   }, []);
@@ -29,6 +30,7 @@ export function CustomerAccount() {
     })().catch(e => { if (current) setMessage(e.message); });
     return () => { current = false; };
   }, [open, identity]);
+  if (!shopperAuthConfigured) return null;
   return <Dialog open={open} onOpenChange={setOpen}>
     <DialogTrigger className="rounded-full px-2 py-2 text-xs text-white">My orders</DialogTrigger>
     <DialogContent className="max-h-[85vh] overflow-y-auto bg-white text-stone-900">

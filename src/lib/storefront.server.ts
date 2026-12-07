@@ -1,15 +1,25 @@
+const hostedStorefront = "https://bab-al-madina-storefront.vercel.app";
+
 export async function forwardStorefront(path: "catalog" | "orders", request: Request) {
   const origin = process.env.ADMIN_API_ORIGIN;
   const key = process.env.WEBSITE_API_KEY;
-  if (!origin || !key) {
+  const host = new URL(request.url).hostname;
+  const useHostedStorefront = (!origin || !key) && (host === "babalbaraka.ae" || host === "www.babalbaraka.ae");
+  if ((!origin || !key) && !useHostedStorefront) {
     return Response.json({ error: "The store is temporarily unavailable." }, { status: 503 });
   }
 
   try {
-    const response = await fetch(new URL(`/api/public/${path}`, origin), {
+    const target = useHostedStorefront ? `${hostedStorefront}/api/${path}` : new URL(`/api/public/${path}`, origin);
+    const headers = new Headers({ "content-type": "application/json" });
+    const authorization = request.headers.get("authorization");
+    if (path === "orders" && authorization) headers.set("Authorization", authorization);
+    if (!useHostedStorefront && key) headers.set("x-api-key", key);
+    const response = await fetch(target, {
       method: request.method,
-      headers: { ...(path === "orders" && request.headers.has("authorization") ? { Authorization: request.headers.get("authorization")! } : {}), "x-api-key": key, "content-type": "application/json" },
+      headers,
       body: request.method === "POST" ? await request.text() : undefined,
+      redirect: "error",
       signal: AbortSignal.timeout(10000),
     });
     if (response.status >= 500) {
