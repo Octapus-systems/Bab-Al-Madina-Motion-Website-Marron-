@@ -1,14 +1,20 @@
 {
-  "redirects": [
+  "rewrites": [
     {
       "source": "/adminpanel",
-      "destination": "https://bab-al-madina-admin.vercel.app/login",
-      "permanent": false
+      "destination": "https://bab-al-madina-admin.vercel.app/adminpanel/"
+    },
+    {
+      "source": "/adminpanel/:path*",
+      "destination": "https://bab-al-madina-admin.vercel.app/adminpanel/:path*"
     },
     {
       "source": "/driverlogin",
-      "destination": "https://bab-al-madina-driver.vercel.app/",
-      "permanent": false
+      "destination": "https://bab-al-madina-driver.vercel.app/driverlogin"
+    },
+    {
+      "source": "/driverlogin/:path*",
+      "destination": "https://bab-al-madina-driver.vercel.app/driverlogin/:path*"
     }
   ]
 }
