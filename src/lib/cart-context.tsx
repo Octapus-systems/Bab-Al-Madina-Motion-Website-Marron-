@@ -1,11 +1,28 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { supabase, type Product } from "./supabase";
+type Product = {
+  id: string;
+  name: string;
+  description: string;
+  image_url: string;
+  eggs_per_tray: number | null;
+  price: number;
+};
+
+type DeliveryZone = { id: string; name: string; areas: string; delivery_charge: number };
+type Catalogue = {
+  products: Product[];
+  zones: DeliveryZone[];
+  ordering_open: boolean;
+  delivery_date: string;
+};
 
 type CartLine = { product: Product; quantity: number };
 
 type CartContextValue = {
   products: Product[];
   productsLoading: boolean;
+  catalogue: Catalogue | null;
+  productsError: boolean;
   cart: Record<string, number>;
   cartLines: CartLine[];
   cartCount: number;
@@ -19,20 +36,27 @@ type CartContextValue = {
 const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  const [products, setProducts] = useState<Product[]>([]);
+  const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
+  const [productsError, setProductsError] = useState(false);
+  const products = useMemo(() => catalogue?.products ?? [], [catalogue]);
   const [productsLoading, setProductsLoading] = useState(true);
   const [cart, setCart] = useState<Record<string, number>>({});
 
   useEffect(() => {
-    supabase
-      .from("products")
-      .select("*")
-      .eq("is_active", true)
-      .order("sort_order", { ascending: true })
-      .then(({ data }) => {
-        setProducts((data as Product[]) ?? []);
-        setProductsLoading(false);
+    const controller = new AbortController();
+    fetch("/api/catalog", { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Could not load catalogue");
+        const data: Catalogue = await response.json();
+        if (!controller.signal.aborted) setCatalogue(data);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setProductsError(true);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setProductsLoading(false);
       });
+    return () => controller.abort();
   }, []);
 
   const addToCart = (productId: string) => {
@@ -72,11 +96,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
   );
 
   const cartCount = cartLines.reduce((sum, l) => sum + l.quantity, 0);
-  const subtotal = cartLines.reduce((sum, l) => sum + l.quantity * l.product.unit_price_b2c, 0);
+  const subtotal = cartLines.reduce((sum, l) => sum + l.quantity * Number(l.product.price), 0);
 
   return (
     <CartContext.Provider
-      value={{ products, productsLoading, cart, cartLines, cartCount, subtotal, addToCart, removeFromCart, setQuantity, clearCart }}
+      value={{ products, productsLoading, productsError, catalogue, cart, cartLines, cartCount, subtotal, addToCart, removeFromCart, setQuantity, clearCart }}
     >
       {children}
     </CartContext.Provider>

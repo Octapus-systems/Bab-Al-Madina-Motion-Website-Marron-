@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Lenis from "lenis";
-import { Bird, Package, Truck, ShieldCheck, Award, Clock, MapPin, CheckCircle, Leaf, Heart, ShoppingBasket, Film, User, Globe } from "lucide-react";
+import { Bird, Package, Truck, ShieldCheck, Award, Clock, MapPin, CheckCircle, Leaf, Heart, ShoppingBasket, Film, Globe } from "lucide-react";
 import { EggIcon } from "../components/EggIcon";
 import { EggLoader } from "../components/EggLoader";
 import { OrderSection } from "../components/OrderSection";
@@ -11,13 +11,7 @@ import { CartProvider, useCart } from "../lib/cart-context";
 import { SITE_URL, SITE_DESCRIPTION } from "../lib/site";
 import { AnimHen, AnimBox, AnimTruck, AnimShield, AnimMedal, AnimClock, AnimPin, ANIM_ICON_CSS } from "../components/AnimatedIcons";
 
-// Customer login lives in the ops/admin app we already built (bab-al-madina) — its login
-// page handles auth, and the same account can see order history there. Override via
-// VITE_OPS_APP_URL if the deployed subdomain differs. Falls back to the raw CloudFront URL —
-// ops.babalbaraka.ae's DNS CNAME isn't resolving yet (NXDOMAIN), so this keeps the button
-// working today; switch back to the custom domain once that DNS record is live.
-const OPS_APP_URL = import.meta.env.VITE_OPS_APP_URL || "https://d10ra4zil7l1f7.cloudfront.net";
-
+import { CustomerAccount } from "../components/CustomerAccount";
 
 const ChickenIcon = ({ className }: { className?: string }) => (
   <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
@@ -31,7 +25,7 @@ const logo = { url: "/Logo.png" };
 const HERO_VH = 1600; // longer travel = fewer frames per wheel notch (client found 1100 too fast)
 // Upright touch phones scrub a portrait frame sequence instead (scene1..5-mobile.mp4, each
 // motion-interpolated from 30 to 60fps with ffmpeg minterpolate, 540x960, concatenated).
-// Chosen once on load, so rotating doesn't swap.
+// The portrait sequence follows the viewport on resize and rotation.
 const MOBILE_HERO_VH = 1150; // ~45% longer than the old 800, matching the desktop slow-down
 const MOBILE_FRAME_COUNT = 1043;
 const mobileFramePath = (i: number) => `/frames-mobile/f-${String(i + 1).padStart(4, "0")}.webp`;
@@ -126,7 +120,7 @@ function IndexInner() {
   // translation is a bigger follow-up.
   const [lang, setLang] = useState<"en" | "ar">("en");
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [mobileHero, setMobileHero] = useState(false);
+  const [mobileHero, setMobileHero] = useState<boolean | null>(null);
   const mobileHeroRef = useRef(false);
   const frameCountRef = useRef(FRAME_COUNT);
   // Fly-down tray handoff: fixed overlay detaches from the video's final frame and lands
@@ -144,14 +138,24 @@ function IndexInner() {
   const headerRef = useRef<HTMLElement>(null);
   const captionRefs = useRef<(HTMLDivElement | null)[]>([]);
 
+  useEffect(() => {
+    const portrait = window.matchMedia("(max-width: 767px) and (orientation: portrait)");
+    const update = () => setMobileHero(portrait.matches);
+    update();
+    portrait.addEventListener("change", update);
+    return () => portrait.removeEventListener("change", update);
+  }, []);
+
   // Preload every frame up front (small jpgs, ~3MB total) and draw the first one as
   // soon as it lands so there's no blank flash before scrolling starts.
   useEffect(() => {
     // Refs are read by the scroll effect below, which runs after this one.
-    const mobile = window.matchMedia("(max-width: 767px) and (orientation: portrait) and (pointer: coarse)").matches;
+    if (mobileHero === null) return;
+    const mobile = mobileHero;
+    lastFrameIdxRef.current = -1;
+    framesRef.current = [];
     mobileHeroRef.current = mobile;
     frameCountRef.current = mobile ? MOBILE_FRAME_COUNT : FRAME_COUNT;
-    if (mobile) setMobileHero(true);
     const pathFor = mobile ? mobileFramePath : framePath;
     const canvas = canvasRef.current;
     const draw = (img: HTMLImageElement) => {
@@ -162,7 +166,7 @@ function IndexInner() {
       ctx.imageSmoothingQuality = "high";
       const dpr = window.devicePixelRatio || 1;
       const cw = window.innerWidth, ch = window.innerHeight;
-      if (canvas.width !== cw * dpr || canvas.height !== ch * dpr) {
+      if (canvas.width !== Math.floor(cw * dpr) || canvas.height !== Math.floor(ch * dpr)) {
         canvas.width = cw * dpr;
         canvas.height = ch * dpr;
       }
@@ -174,6 +178,7 @@ function IndexInner() {
 
     for (let i = 0; i < frameCountRef.current; i++) {
       const img = new Image();
+      img.fetchPriority = i === 0 ? "high" : i < 12 ? "auto" : "low";
       img.src = pathFor(i);
       framesRef.current[i] = img;
       if (i === 0) img.onload = () => draw(img);
@@ -184,8 +189,11 @@ function IndexInner() {
       if (img?.complete) draw(img);
     };
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
+    return () => {
+      framesRef.current[0].onload = null;
+      window.removeEventListener("resize", onResize);
+    };
+  }, [mobileHero]);
 
   // Scroll-reveal: add `.reveal-in` to any `.reveal` element the first time it enters view.
   useEffect(() => {
@@ -216,6 +224,8 @@ function IndexInner() {
   // pull it back.
   const navJumpUntilRef = useRef(0);
   useEffect(() => {
+    if (mobileHero === null) return;
+    navJumpUntilRef.current = 0;
     // Always open at the start of the story: stop the browser restoring the old scroll
     // position on refresh, and reset any position it already applied.
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
@@ -245,6 +255,7 @@ function IndexInner() {
       const shown = Math.max(0, lastFrameIdxRef.current);
       const bannerEl = document.getElementById("product-hero");
       const bannerTop = bannerEl ? bannerEl.getBoundingClientRect().top + window.scrollY : Infinity;
+      if (lenis.animatedScroll >= bannerTop - 2 && shown < last - 0.5) return Infinity;
 
       let maxTarget = Infinity;
       if (shown < last - 0.5) {
@@ -266,10 +277,20 @@ function IndexInner() {
       return maxTarget;
     };
 
+    let autoplayThreshold = 96;
+    let autoplayStarted = false;
     const limitToVideo = (data: { deltaY: number }) => {
       const now = performance.now();
       const idleMs = now - lastWheelAt;
       lastWheelAt = now;
+      if (data.deltaY < 0) {
+        if (lenis.isLocked) {
+          lenis.stop();
+          lenis.start();
+        }
+        autoplayStarted = false;
+        autoplayThreshold = lenis.actualScroll + 96;
+      }
       if (data.deltaY <= 0) return true;
       const maxTarget = scrollCap(now, idleMs);
       if (maxTarget === Infinity) return true;
@@ -291,48 +312,40 @@ function IndexInner() {
     });
     lenisRef.current = lenis;
 
-    // Sub-frame crossfade: the fractional index between two neighbouring frames becomes a
-    // blend alpha, so motion interpolates BETWEEN captured frames instead of stepping from
-    // one to the next — perceived smoothness well beyond the 15fps capture rate.
-    const drawBlended = (f: number) => {
+    let paintedFrame = -1;
+    const drawFrame = (position: number) => {
       const canvas = canvasRef.current;
-      if (!canvas) return;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      const last = frameCountRef.current - 1;
-      const i0 = Math.min(last, Math.floor(f));
-      const i1 = Math.min(last, i0 + 1);
-      const frac = f - i0;
-      const imgA = framesRef.current[i0];
-      const imgB = framesRef.current[i1];
-      const ready = (im?: HTMLImageElement) => im && im.complete && im.naturalWidth > 0;
-      if (!ready(imgA)) return;
-
+      const ctx = canvas?.getContext("2d");
+      if (!canvas || !ctx) return;
+      const index = Math.round(position);
+      const img = framesRef.current[index];
+      if (!img?.complete || !img.naturalWidth) return;
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = "high";
       const dpr = Math.min(2, window.devicePixelRatio || 1); // cap: >2x canvases cost fillrate, gain nothing visible
       const cw = window.innerWidth, ch = window.innerHeight;
-      if (canvas.width !== cw * dpr || canvas.height !== ch * dpr) {
+      if (canvas.width !== Math.floor(cw * dpr) || canvas.height !== Math.floor(ch * dpr)) {
         canvas.width = cw * dpr;
         canvas.height = ch * dpr;
+      } else if (paintedFrame === index) {
+        return;
       }
+      paintedFrame = index;
       const fit = (img: HTMLImageElement) => {
         const scale = Math.max(canvas.width / img.width, canvas.height / img.height);
         const dw = img.width * scale, dh = img.height * scale;
         return [(canvas.width - dw) / 2, (canvas.height - dh) / 2, dw, dh] as const;
       };
 
-      ctx.globalAlpha = 1;
-      ctx.drawImage(imgA!, ...fit(imgA!));
-      if (frac > 0.01 && i1 !== i0 && ready(imgB)) {
-        ctx.globalAlpha = frac;
-        ctx.drawImage(imgB!, ...fit(imgB!));
-        ctx.globalAlpha = 1;
-      }
+      ctx.drawImage(img, ...fit(img));
     };
 
+    const warmedFrames = new WeakSet<HTMLImageElement>();
+    let lastAppliedScroll = -1;
     let targetFrame = 0;
     const applyScroll = (scrollY: number) => {
+      if (scrollY === lastAppliedScroll) return;
+      lastAppliedScroll = scrollY;
       const heroPx = ((mobileHeroRef.current ? MOBILE_HERO_VH : HERO_VH) / 100) * window.innerHeight;
       const p = Math.min(1, Math.max(0, scrollY / heroPx));
 
@@ -402,7 +415,10 @@ function IndexInner() {
       const ahead = Math.floor(f);
       for (let i = ahead + 1; i <= Math.min(frameCountRef.current - 1, ahead + 6); i++) {
         const im = framesRef.current[i];
-        if (im?.complete) im.decode?.().catch(() => {});
+        if (im?.complete && im.naturalWidth && !warmedFrames.has(im)) {
+          warmedFrames.add(im);
+          im.decode().catch(() => warmedFrames.delete(im));
+        }
       }
 
       {
@@ -410,7 +426,7 @@ function IndexInner() {
         targetFrame = f;
         if (lastFrameIdxRef.current < 0) {
           lastFrameIdxRef.current = f; // first paint (incl. reload mid-scroll): no glide in
-          drawBlended(f);
+          drawFrame(f);
         }
       }
 
@@ -421,6 +437,7 @@ function IndexInner() {
         const t = Math.min(1, Math.max(0, (scrollY - (heroPx - vh)) / vh));
         if (canvasRef.current) canvasRef.current.style.opacity = String(1 - t);
         if (trayTargetRef.current) trayTargetRef.current.style.opacity = "1";
+        if (trayFlyRef.current) trayFlyRef.current.style.display = "none";
         return;
       }
 
@@ -472,13 +489,29 @@ function IndexInner() {
     // A fast flick then plays through like footage rather than skipping ahead.
     const EASE = 0.1;
     const PLAYBACK_CAP = mobileHeroRef.current ? 1.2 : 0.6;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let lastTime = 0;
     let raf = 0;
     const loop = (time: number) => {
+      const scroll = lenis.animatedScroll;
+      if (time < navJumpUntilRef.current) autoplayStarted = true;
+      if (!autoplayStarted) autoplayThreshold = Math.min(autoplayThreshold, scroll + 96);
+      if (!autoplayStarted && !reducedMotion.matches && scroll >= autoplayThreshold &&
+          lenis.direction > 0 && lastFrameIdxRef.current >= 0) {
+        const banner = document.getElementById("product-hero");
+        if (banner && banner.getBoundingClientRect().top > 0) {
+          autoplayStarted = true;
+          const distance = banner.getBoundingClientRect().top;
+          const heroHeight = window.innerHeight * (mobileHeroRef.current ? MOBILE_HERO_VH : HERO_VH) / 100;
+          const fps = mobileHeroRef.current ? 60 : 30;
+          const duration = (distance / (heroHeight * VIDEO_END_AT)) * (frameCountRef.current - 1) / fps;
+          lenis.scrollTo(banner, { duration, easing: (progress) => progress, lock: true });
+        }
+      }
       // Lenis adds a touch fling on finger release after limitToVideo has run, so re-apply
       // the cap every frame and pull an overshooting target back (user scrolls only: nav
       // buttons jump programmatically and set navJumpUntilRef).
-      if (time > navJumpUntilRef.current && lenis.targetScroll > lenis.animatedScroll) {
+      if (!lenis.isLocked && time > navJumpUntilRef.current && lenis.targetScroll > lenis.animatedScroll) {
         const cap = scrollCap(time, time - lastWheelAt);
         if (lenis.targetScroll > cap + 1) {
           lenis.scrollTo(cap, { lerp: mobileHeroRef.current ? 0.05 : 0.07 });
@@ -494,7 +527,7 @@ function IndexInner() {
           const step = Math.max(-cap, Math.min(cap, diff * (1 - Math.pow(1 - EASE, dt))));
           const next = Math.abs(diff) < 0.01 ? targetFrame : shown + step;
           lastFrameIdxRef.current = next;
-          drawBlended(next);
+          drawFrame(next);
         }
       }
       lastTime = time;
@@ -509,12 +542,12 @@ function IndexInner() {
       lenis.destroy();
       lenisRef.current = null;
     };
-  }, []);
+  }, [mobileHero]);
 
   const scrollToId = (id: string, immediate = false) => {
     const el = document.getElementById(id);
     navJumpUntilRef.current = performance.now() + 1600;
-    if (el) lenisRef.current?.scrollTo(el, immediate ? { immediate: true } : { duration: 1.3 });
+    if (el) lenisRef.current?.scrollTo(el, immediate ? { immediate: true, force: true } : { duration: 1.3, force: true });
   };
 
   return (
@@ -640,7 +673,8 @@ function IndexInner() {
             className="absolute bottom-8 inset-x-0 flex flex-col items-center gap-2 text-white/50 text-[10px] tracking-[0.3em] uppercase pointer-events-none"
             style={{ opacity: 1, transition: "opacity 0.3s ease" }}
           >
-            <span>Scroll to play</span>
+            <span className="motion-reduce:hidden">Scroll a little to start autoplay</span>
+            <span className="hidden motion-reduce:inline">Scroll to explore</span>
             <span className="w-5 h-8 rounded-full border border-white/30 flex items-start justify-center p-1.5">
               <span className="w-1 h-1.5 rounded-full bg-white/70 animate-bounce" />
             </span>
@@ -950,16 +984,7 @@ function IndexInner() {
             {lang === "en" ? "AR" : "EN"}
           </button>
 
-          {/* Customer login — hands off to the ops app's own login/order-history */}
-          <a
-            href={OPS_APP_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full text-white/80 hover:text-white hover:bg-white/10 transition shrink-0"
-            title={lang === "en" ? "Login / Order history" : "تسجيل الدخول"}
-          >
-            <User className="w-4 h-4 sm:w-5 sm:h-5" />
-          </a>
+          <CustomerAccount />
 
           <button
             onClick={() => scrollToId("order-section")}

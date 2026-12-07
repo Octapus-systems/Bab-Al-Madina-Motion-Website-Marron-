@@ -3,7 +3,7 @@ import { useCart } from "../lib/cart-context";
 import { EggIcon } from "./EggIcon";
 
 export function ProductsSection() {
-  const { products, productsLoading, cart, addToCart } = useCart();
+  const { products, productsLoading, productsError, cart, addToCart } = useCart();
 
   return (
     <div id="products-section" data-products-section className="relative z-10 bg-[#faf6f0] py-24 px-6 md:px-12 border-t border-[#e8ddd0] overflow-hidden">
@@ -41,22 +41,19 @@ export function ProductsSection() {
           <div className="flex justify-center py-24">
             <Loader2 className="w-6 h-6 animate-spin text-[#8b1a1a]" />
           </div>
+        ) : productsError ? (
+          <p role="alert" className="py-16 text-center">Products are temporarily unavailable. Please try again shortly.</p>
         ) : products.length === 0 ? (
           <div className="text-center py-24 text-[#999]">No products available right now — check back soon.</div>
         ) : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-8">
-            {products.map((p, i) => {
+            {products.map((p) => {
               const inCart = (cart[p.id] ?? 0) > 0;
               return (
                 <div
                   key={p.id}
                   className="group relative bg-white rounded-3xl border border-[#e8ddd0] overflow-hidden shadow-[0_8px_30px_rgba(139,26,26,0.04)] hover:shadow-[0_20px_50px_rgba(139,26,26,0.15)] hover:-translate-y-1.5 transition-all duration-300"
                 >
-                  {i === 0 && (
-                    <div className="absolute top-3 left-3 z-10 bg-[#d4af37] text-[#1a1a1a] text-[10px] font-bold uppercase tracking-wide px-2.5 py-1 rounded-full shadow-sm">
-                      Bestseller
-                    </div>
-                  )}
                   <div className="aspect-square bg-[#f5efe6] relative overflow-hidden">
                     {p.image_url ? (
                       <img
@@ -79,11 +76,12 @@ export function ProductsSection() {
 
                   <div className="p-6">
                     <h3 className="font-serif text-xl text-[#1a1a1a] mb-1">{p.name}</h3>
-                    {p.pieces_per_carton > 1 && (
-                      <p className="text-sm text-[#999] mb-3">{p.pieces_per_carton} pieces / tray</p>
+                    {p.eggs_per_tray && p.eggs_per_tray > 1 && (
+                      <p className="text-sm text-[#999] mb-3">{p.eggs_per_tray} pieces / tray</p>
                     )}
+                    {p.description && <p className="text-sm text-[#555]">{p.description}</p>}
                     <div className="flex items-center justify-between mt-4">
-                      <span className="font-bold text-2xl text-[#8b1a1a]">{p.unit_price_b2c} AED</span>
+                      <span className="font-bold text-2xl text-[#8b1a1a]">{p.price} AED</span>
                       <button
                         onClick={() => addToCart(p.id)}
                         className="flex items-center gap-1.5 bg-[#1a1a1a] hover:bg-[#8b1a1a] text-white text-sm font-medium px-4 py-2.5 rounded-full transition-colors active:scale-95"
