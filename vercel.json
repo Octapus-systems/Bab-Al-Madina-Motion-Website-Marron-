@@ -1,0 +1,14 @@
+{
+  "redirects": [
+    {
+      "source": "/adminpanel",
+      "destination": "https://bab-al-madina-admin.vercel.app/login",
+      "permanent": false
+    },
+    {
+      "source": "/driverlogin",
+      "destination": "https://bab-al-madina-driver.vercel.app/",
+      "permanent": false
+    }
+  ]
+}
