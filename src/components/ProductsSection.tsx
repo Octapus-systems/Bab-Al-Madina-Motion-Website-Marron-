@@ -54,7 +54,7 @@ export function ProductsSection() {
                   key={p.id}
                   className="group relative bg-white rounded-3xl border border-[#e8ddd0] overflow-hidden shadow-[0_8px_30px_rgba(139,26,26,0.04)] hover:shadow-[0_20px_50px_rgba(139,26,26,0.15)] hover:-translate-y-1.5 transition-all duration-300"
                 >
-                  <div className="relative flex aspect-[4/3] max-h-64 items-center justify-center overflow-hidden bg-[#f5efe6] p-5 sm:p-6">
+                  <div className="relative flex aspect-[4/3] w-full max-h-64 items-center justify-center overflow-hidden bg-white p-5 sm:p-6">
                     {p.image_url ? (
                       <img
                         src={p.image_url}
@@ -71,7 +71,6 @@ export function ProductsSection() {
                         <Check className="w-3 h-3" /> {cart[p.id]} in basket
                       </div>
                     )}
-                    <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/10 to-transparent pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity" />
                   </div>
 
                   <div className="p-6">
