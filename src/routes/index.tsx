@@ -57,7 +57,7 @@ const TRAY_BBOX = { x: 600, y: 195, w: 665, h: 400 };
 // `window` overrides the default hold length (Kitchen closes the story, so it lingers longer).
 const STORY_BEATS = [
   { p: 0.045, eyebrow: "Bab Al Baraka", line: "A Gateway to Blessings.", side: "right", anim: "reveal" },
-  { p: 0.148, eyebrow: "Heritage", line: "Good eggs. Good life. Delivered tomorrow.", side: "right", anim: "rise" },
+  { p: 0.148, eyebrow: "Heritage", line: "Good eggs. Good life.", side: "right", anim: "rise" },
   // Hen-and-eggs scene (desktop frames ~107-147); short window so it doesn't touch Heritage/Care.
   { p: 0.255, eyebrow: "Nourishment", line: "100% vegetarian feed.", side: "right", anim: "rise", window: 0.08 },
   // Care runs from its old start (0.378) until the egg cracks over the pan (desktop frame
@@ -699,7 +699,7 @@ function IndexInner() {
               Fresh Eggs,<br />Everyday.
             </h2>
             <p className="text-base md:text-lg text-white/75 max-w-sm mx-auto md:mx-0 leading-relaxed mb-8">
-              Premium quality eggs delivered to your doorstep within 24 hours.
+              Premium quality eggs delivered fresh to your doorstep.
             </p>
 
             {/* Feature row */}
@@ -707,7 +707,7 @@ function IndexInner() {
               {[
                 { icon: <Leaf className="w-4 h-4" />, label: <>Farm Fresh</> },
                 { icon: <ShieldCheck className="w-4 h-4" />, label: <>Premium<br />Quality</> },
-                { icon: <Truck className="w-4 h-4" />, label: <>Delivered in<br />24 Hours</> },
+                { icon: <Truck className="w-4 h-4" />, label: <>Home<br />Delivery</> },
               ].map((f, i) => (
                 <div key={i} className={`flex items-center gap-3 px-5 first:pl-0 ${i > 0 ? "border-l border-white/20" : ""}`}>
                   <span className="w-11 h-11 rounded-full border border-white/30 flex items-center justify-center shrink-0">{f.icon}</span>
@@ -781,7 +781,7 @@ function IndexInner() {
                 {[
                   { icon: <AnimHen className="w-7 h-7 md:w-8 md:h-8 text-white" />, label: "Laid", when: "Today" },
                   { icon: <AnimBox className="w-7 h-7 md:w-8 md:h-8 text-white" />, label: "Packed", when: "Today" },
-                  { icon: <AnimTruck className="w-7 h-7 md:w-8 md:h-8 text-white" />, label: "Delivered", when: "Tomorrow" },
+                  { icon: <AnimTruck className="w-7 h-7 md:w-8 md:h-8 text-white" />, label: "Delivered", when: "To your door" },
                 ].map((s, i) => (
                   <div key={s.label} className="tl-step relative flex flex-col items-center" style={{ "--i": i } as CSSProperties}>
                      <div className="tl-node w-14 h-14 md:w-16 md:h-16 rounded-full bg-gradient-to-br from-[#8b1a1a] to-[#5a0f0f] ring-4 ring-[#faf6f0] shadow-[0_0_0_2px_#d4af37] flex items-center justify-center">
@@ -818,7 +818,7 @@ function IndexInner() {
                 icon: <AnimTruck className="w-11 h-11 text-white" />,
                 title: "FRESH DELIVERY",
                 points: [
-                  <>If the hen lays eggs today, we are packing the <strong className="font-bold text-[#8b1a1a]">same day</strong> and delivered <strong className="font-bold text-[#8b1a1a]">tomorrow</strong> fresh to your home.</>,
+                  <>We pack the eggs <strong className="font-bold text-[#8b1a1a]">the day they’re laid</strong> and deliver them fresh to your home.</>,
                   <>Fast delivery with minimal handling to maintain quality.</>
                 ],
               },
@@ -924,7 +924,7 @@ function IndexInner() {
         <footer className="bg-[#1a1a1a] py-12 px-6 md:px-12 text-center text-white/50 text-sm border-t border-white/10">
           <img src={logo.url} alt="Bab Al Baraka" className="h-20 w-20 mx-auto mb-4 object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.5)]" />
           <p className="font-serif text-xl text-white mb-2">Bab Al Baraka</p>
-          <p className="text-white/80 tracking-[0.15em] uppercase text-xs md:text-sm">Good eggs. Good life. Delivered tomorrow.</p>
+          <p className="text-white/80 tracking-[0.15em] uppercase text-xs md:text-sm">Good eggs. Good life.</p>
           <p className="text-[#d4af37] tracking-[0.15em] uppercase text-xs md:text-sm mt-1">A Baraka in every egg</p>
           <p className="mt-4">© {new Date().getFullYear()} Bab Al Baraka</p>
         </footer>

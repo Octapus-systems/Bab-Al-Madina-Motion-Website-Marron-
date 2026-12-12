@@ -50,10 +50,10 @@ const STEPS: { n: Step; label: string }[] = [
   { n: 3, label: "Review" },
 ];
 
-/** Tomorrow's date in the UAE, formatted for display (orders are delivered next day). */
-function tomorrowInUAE(iso?: string) {
-  const d = iso ? new Date(`${iso}T12:00:00+04:00`) : new Date(Date.now() + 24 * 60 * 60 * 1000);
-  return d.toLocaleDateString("en-AE", { timeZone: "Asia/Dubai", weekday: "long", day: "numeric", month: "long" });
+function formatDeliveryDay(iso: string) {
+  return new Date(`${iso}T12:00:00+04:00`).toLocaleDateString("en-AE", {
+    timeZone: "Asia/Dubai", weekday: "long", day: "numeric", month: "long",
+  });
 }
 
 const digits = (s: string) => s.replace(/\D/g, "");
@@ -79,6 +79,7 @@ export function OrderSection() {
   const [payment, setPayment] = useState<PaymentMethod>("cash_on_delivery");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [updatedDeliveryDate, setUpdatedDeliveryDate] = useState("");
   const [placed, setPlaced] = useState<PlacedOrder | null>(null);
 
   useEffect(() => {
@@ -98,7 +99,8 @@ export function OrderSection() {
   const errors = useMemo(() => validate(details), [details]);
   const detailsValid = Object.keys(errors).length === 0;
   const zone = catalogue?.zones.find((candidate) => candidate.id === details.zoneId);
-  const deliveryDay = catalogue ? tomorrowInUAE(catalogue.delivery_date) : "tomorrow";
+  const deliveryDate = updatedDeliveryDate || catalogue?.delivery_date;
+  const deliveryDay = deliveryDate ? formatDeliveryDay(deliveryDate) : "";
   const total = subtotal + (zone?.delivery_charge ?? 0);
 
   const set = (k: keyof Details) => (v: string) => setDetails((d) => ({ ...d, [k]: v }));
@@ -116,7 +118,7 @@ export function OrderSection() {
   };
 
   const placeOrder = async () => {
-    if (!zone || !catalogue?.ordering_open || submitting || !cartLines.length) return;
+    if (!zone || !catalogue?.ordering_open || !deliveryDate || submitting || !cartLines.length) return;
     setError("");
     setSubmitting(true);
     try {
@@ -127,7 +129,7 @@ export function OrderSection() {
           address: details.address.trim(),
           zone_id: zone.id,
         },
-        delivery_date: catalogue.delivery_date,
+        delivery_date: deliveryDate,
         delivery_pin: pin ?? undefined,
         preferred_time: details.preferredTime.trim(),
         notes: details.notes.trim(),
@@ -145,6 +147,11 @@ export function OrderSection() {
         body: JSON.stringify({ ...order, external_id: attempt.current.id }),
       });
       const res = await response.json();
+      if (response.status === 409 && typeof res.delivery_date === "string") {
+        setUpdatedDeliveryDate(res.delivery_date);
+        setError(`Your delivery date changed to ${formatDeliveryDay(res.delivery_date)}. Review the new date, then place your order.`);
+        return;
+      }
       if (!response.ok) throw new Error(res.error || "Could not place your order.");
       attempt.current = null;
       try {
@@ -182,7 +189,7 @@ export function OrderSection() {
           <>
             <header className="mb-6 border-b border-[#dccfc3] pb-5 sm:flex sm:items-end sm:justify-between">
               <h2 className="font-serif text-4xl tracking-tight text-[#32191b] md:text-5xl">{step === 1 ? "Your basket" : step === 2 ? "Delivery details" : "Review your order"}</h2>
-              {cartCount > 0 && <p className="mt-2 flex items-center gap-2 text-sm text-[#665750]"><Truck size={16} /> Delivery {deliveryDay}</p>}
+              {cartCount > 0 && deliveryDay && <p className="mt-2 flex items-center gap-2 text-sm text-[#665750]"><Truck size={16} /> Delivery on {deliveryDay}</p>}
             </header>
 
             {cartLines.length === 0 ? (
@@ -356,7 +363,7 @@ export function OrderSection() {
                             )}
                           </PrimaryButton>
                         </div>
-                        {catalogue && !catalogue.ordering_open && <p role="status" className="mt-4 text-sm">The next-day ordering window is closed.</p>}
+                        {catalogue && !catalogue.ordering_open && <p role="status" className="mt-4 text-sm">Ordering is temporarily unavailable.</p>}
                         <p className="text-xs text-[#999] mt-4 text-right">No payment is taken now. You pay on delivery.</p>
                       </Card>
                     )}
@@ -454,19 +461,19 @@ function OrderSummary({ step, deliveryDay, deliveryCharge }: { step: Step; deliv
       </ul>
       <div className="mt-5 pt-5 border-t border-white/10 space-y-2 text-sm relative">
         <div className="flex justify-between text-white/70"><span>Subtotal</span><span>{formatAED(subtotal)}</span></div>
-        <div className="flex justify-between text-white/70"><span>Next-day delivery</span><span className="text-[#d4af37]">{deliveryCharge === undefined ? "Select area" : deliveryCharge === 0 ? "Free" : formatAED(deliveryCharge)}</span></div>
+        <div className="flex justify-between text-white/70"><span>Delivery fee</span><span className="text-[#d4af37]">{deliveryCharge === undefined ? "Select area" : deliveryCharge === 0 ? "Free" : formatAED(deliveryCharge)}</span></div>
       </div>
       <div className="mt-4 pt-4 border-t border-white/10 flex justify-between items-end relative">
         <span className="text-white/80">Total</span>
         <span className="font-serif text-3xl">{formatAED(subtotal + (deliveryCharge ?? 0))}</span>
       </div>
 
-      <div className="mt-6 rounded-2xl bg-white/5 border border-white/10 p-4 flex items-start gap-3 relative">
+      {deliveryDay && <div className="mt-6 rounded-2xl bg-white/5 border border-white/10 p-4 flex items-start gap-3 relative">
         <Truck className="w-5 h-5 text-[#d4af37] shrink-0 mt-0.5" />
         <p className="text-sm text-white/80 leading-relaxed">
           Arrives <span className="text-white font-medium">{deliveryDay}</span>.
         </p>
-      </div>
+      </div>}
       <p className="mt-4 flex items-center gap-2 text-xs text-white/45 relative">
         <ShieldCheck className="w-3.5 h-3.5" /> {step === 3 ? "Pay safely on delivery" : "No payment until delivery"}
       </p>
@@ -517,7 +524,7 @@ function OrderConfirmed({ placed, onDone }: { placed: PlacedOrder; onDone: () =>
       <p className="text-[#666] mb-8">Your eggs will be packed fresh and delivered to your door.</p>
       <div className="rounded-3xl bg-white border border-[#e8ddd0] divide-y divide-[#f0e8dc] text-left mb-8">
         <Row label="Order number" value={placed.orderNumber} strong />
-        <Row label="Delivery" value={tomorrowInUAE(placed.deliveryDate)} />
+        <Row label="Delivery" value={formatDeliveryDay(placed.deliveryDate)} />
         <Row label="Total (pay on delivery)" value={formatAED(placed.total)} />
       </div>
       <p className="text-sm text-[#999] mb-8">We'll call you before delivery. Keep your order number handy.</p>

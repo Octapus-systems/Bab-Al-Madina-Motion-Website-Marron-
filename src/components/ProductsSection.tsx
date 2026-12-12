@@ -30,7 +30,7 @@ export function ProductsSection() {
             <ShieldCheck className="w-4 h-4 text-[#8b1a1a]" /> Quality inspected
           </div>
           <div className="flex items-center gap-2">
-            <Truck className="w-4 h-4 text-[#8b1a1a]" /> Next-day delivery
+            <Truck className="w-4 h-4 text-[#8b1a1a]" /> Order before 6 PM UAE time for next-day delivery
           </div>
           <div className="flex items-center gap-2">
             <EggIcon className="w-4 h-4 text-[#8b1a1a]" /> Packed same day
