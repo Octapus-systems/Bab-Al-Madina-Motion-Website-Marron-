@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   CreditCard,
   Loader2,
+  LocateFixed,
   MapPin,
   Minus,
   Pencil,
@@ -21,6 +22,9 @@ import {
 import { useCart } from "../lib/cart-context";
 import { formatAED, PAYMENT_LABEL, type PaymentMethod } from "../lib/supabase";
 import { EggIcon } from "./EggIcon";
+import type { DeliveryPin } from "./DeliveryMap";
+
+const DeliveryMap = lazy(() => import("./DeliveryMap"));
 
 type Step = 1 | 2 | 3;
 
@@ -69,6 +73,8 @@ export function OrderSection() {
   const attempt = useRef<{ payload: string; id: string } | null>(null);
   const [step, setStep] = useState<Step>(1);
   const [details, setDetails] = useState<Details>(EMPTY_DETAILS);
+  const [pin, setPin] = useState<DeliveryPin | null>(null);
+  const [mapOpen, setMapOpen] = useState(false);
   const [touched, setTouched] = useState(false);
   const [payment, setPayment] = useState<PaymentMethod>("cash_on_delivery");
   const [submitting, setSubmitting] = useState(false);
@@ -99,6 +105,7 @@ export function OrderSection() {
 
   const goTo = (s: Step) => {
     setStep(s);
+    setMapOpen(false);
     setError("");
     document.getElementById("order-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
@@ -121,6 +128,7 @@ export function OrderSection() {
           zone_id: zone.id,
         },
         delivery_date: catalogue.delivery_date,
+        delivery_pin: pin ?? undefined,
         preferred_time: details.preferredTime.trim(),
         notes: details.notes.trim(),
         payment_method: payment === "cash_on_delivery" ? "cash" : "card",
@@ -152,6 +160,7 @@ export function OrderSection() {
         firstName: details.firstName.trim(),
       });
       clearCart();
+      setPin(null);
       setStep(1);
       setDetails((d) => ({ ...d, notes: "" }));
       document.getElementById("order-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -234,6 +243,7 @@ export function OrderSection() {
                           ) : <p className="text-sm text-[#555]">No delivery areas are currently available.</p>}
                         </Field>
 
+                        <DeliveryLocationField pin={pin} onChange={setPin} open={mapOpen} onOpenChange={setMapOpen} />
                         {zone && <p className="mt-2 text-sm text-[#555]">Delivery {zone.delivery_charge ? formatAED(zone.delivery_charge) : "is free"} · Total {formatAED(total)}</p>}
                         {catalogue && !catalogue.ordering_open && <p role="status" className="mt-2 text-sm">The ordering window is closed.</p>}
                         <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 mt-6 pt-6 border-t border-[#f0e8dc]">
@@ -244,7 +254,7 @@ export function OrderSection() {
                           >
                             + Add more products
                           </button>
-                          <PrimaryButton disabled={!zone || !catalogue?.ordering_open} onClick={() => goTo(2)}>
+                          <PrimaryButton disabled={!zone || !catalogue?.ordering_open || mapOpen} onClick={() => goTo(2)}>
                             Continue to delivery <ArrowRight className="w-4 h-4" />
                           </PrimaryButton>
                         </div>
@@ -270,8 +280,9 @@ export function OrderSection() {
                         </div>
 
                         <Field label="Delivery address" className="mt-5" error={touched ? errors.address : undefined}>
-                          <textarea rows={3} autoComplete="street-address" value={details.address} onChange={(e) => set("address")(e.target.value)} className={`${inputCls(touched && !!errors.address)} resize-none`} placeholder="Villa / apartment no., building, street, area" />
+                          <textarea rows={3} maxLength={300} autoComplete="street-address" value={details.address} onChange={(e) => set("address")(e.target.value)} className={`${inputCls(touched && !!errors.address)} resize-none`} placeholder="Villa / apartment no., building, street, area" />
                         </Field>
+                        <DeliveryLocationField pin={pin} onChange={setPin} open={mapOpen} onOpenChange={setMapOpen} />
                         <Field label="Preferred delivery time" hint="Optional" className="mt-5">
                           <input maxLength={300} value={details.preferredTime} onChange={(e) => set("preferredTime")(e.target.value)} className={inputCls(false)} placeholder="e.g. After 3 PM" />
                         </Field>
@@ -281,7 +292,7 @@ export function OrderSection() {
 
                         <div className="flex items-center justify-between gap-3 mt-8 pt-6 border-t border-[#f0e8dc]">
                           <BackButton onClick={() => goTo(1)} />
-                          <PrimaryButton onClick={continueFromDelivery}>
+                          <PrimaryButton onClick={continueFromDelivery} disabled={mapOpen}>
                             Review order <ArrowRight className="w-4 h-4" />
                           </PrimaryButton>
                         </div>
@@ -298,6 +309,7 @@ export function OrderSection() {
                               <p className="flex items-center gap-2"><User className="w-4 h-4 text-[#8b1a1a] shrink-0" /> {details.firstName} {details.lastName}</p>
                               <p className="flex items-center gap-2"><Phone className="w-4 h-4 text-[#8b1a1a] shrink-0" /> {details.phone}</p>
                               <p className="flex items-start gap-2"><MapPin className="w-4 h-4 text-[#8b1a1a] shrink-0 mt-0.5" /> <span className="break-words">{details.address}, {zone?.name}</span></p>
+                              {pin && <p className="pl-6 text-[#665750]">Delivery pin included</p>}
                               {details.preferredTime && <p className="pl-6">Preferred time: {details.preferredTime}</p>}
                               {details.notes && <p className="text-[#888] italic pl-6">“{details.notes}”</p>}
                             </div>
@@ -362,6 +374,67 @@ export function OrderSection() {
 }
 
 // ── Pieces ─────────────────────────────────────────────────────────────────
+
+function DeliveryLocationField({ pin, onChange, open, onOpenChange }: {
+  pin: DeliveryPin | null;
+  onChange: (pin: DeliveryPin | null) => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const request = useRef(0);
+  const [locating, setLocating] = useState(false);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => () => { request.current += 1; }, []);
+
+  function useCurrentLocation() {
+    if (!navigator.geolocation || !window.isSecureContext) {
+      setMessage("Current location is unavailable. Choose a point on the map instead.");
+      return;
+    }
+    const id = ++request.current;
+    setLocating(true);
+    setMessage("");
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      if (id !== request.current) return;
+      onChange({ latitude: Number(coords.latitude.toFixed(6)), longitude: Number(coords.longitude.toFixed(6)) });
+      setLocating(false);
+    }, () => {
+      if (id !== request.current) return;
+      setMessage("We couldn't get your location. You can still choose a point on the map.");
+      setLocating(false);
+    }, { enableHighAccuracy: true, timeout: 10000 });
+  }
+
+  function openPicker() {
+    request.current += 1;
+    setLocating(false);
+    setMessage("");
+    onOpenChange(true);
+  }
+
+  return (
+    <fieldset className="mt-4 min-w-0 rounded-xl border border-[#e8ddd0] px-4 pb-4">
+      <legend className="px-1 text-sm font-medium text-[#333]">Delivery pin <span className="ml-1 font-normal text-[#665750]">Optional</span></legend>
+      <p role="status" className="mt-1 text-sm text-[#665750]">{message || (pin ? "Pin saved for your driver." : "Mark the entrance so your driver can find you.")}</p>
+      {open ? (
+        <Suspense fallback={<p role="status" className="mt-3 text-sm">Loading map…</p>}>
+          <DeliveryMap pin={pin} onSave={(point) => { onChange(point); onOpenChange(false); }} onCancel={() => onOpenChange(false)} />
+        </Suspense>
+      ) : (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" onClick={openPicker} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#e8ddd0] px-4 text-sm font-medium text-[#8b1a1a] hover:border-[#8b1a1a]">
+            <MapPin size={16} aria-hidden="true" /> {pin ? "View or move pin" : "Choose on map"}
+          </button>
+          <button type="button" disabled={locating} onClick={useCurrentLocation} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#e8ddd0] px-4 text-sm font-medium text-[#8b1a1a] hover:border-[#8b1a1a] disabled:opacity-60">
+            <LocateFixed size={16} aria-hidden="true" /> {locating ? "Finding location…" : "Use my location"}
+          </button>
+          {pin && <button type="button" onClick={() => { setMessage(""); onChange(null); }} disabled={locating} className="min-h-11 px-2 text-sm text-[#665750] hover:underline disabled:opacity-60">Remove pin</button>}
+        </div>
+      )}
+    </fieldset>
+  );
+}
 
 function OrderSummary({ step, deliveryDay, deliveryCharge }: { step: Step; deliveryDay: string; deliveryCharge?: number }) {
   const { cartLines, subtotal } = useCart();

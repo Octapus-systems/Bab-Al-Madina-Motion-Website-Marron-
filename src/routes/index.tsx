@@ -717,7 +717,7 @@ function IndexInner() {
             </div>
 
             <button
-              onClick={() => scrollToId("order-section")}
+              onClick={() => scrollToId("products-section")}
               className="group inline-flex items-center gap-3 bg-[#d9a94e] hover:bg-[#e5b85f] text-[#2a0509] font-semibold px-8 py-4 rounded-full transition-colors shadow-[0_10px_30px_rgba(217,169,78,0.35)]"
             >
               Order Now
@@ -987,7 +987,7 @@ function IndexInner() {
           <CustomerAccount />
 
           <button
-            onClick={() => scrollToId("order-section")}
+            onClick={() => scrollToId("products-section")}
             className="text-[10px] sm:text-xs tracking-[0.15em] sm:tracking-[0.2em] uppercase bg-[#8b1a1a] hover:bg-[#a02222] px-3 sm:px-5 py-2 sm:py-2.5 rounded-full transition text-white font-medium shadow-[0_4px_14px_rgba(139,26,26,0.5)] whitespace-nowrap shrink-0"
           >
             {lang === "en" ? "Order Now" : "اطلب الآن"}
